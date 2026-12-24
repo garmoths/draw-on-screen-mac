@@ -181,6 +181,10 @@ final class Prefs: ObservableObject {
     @Published var pressure: Double { didSet { store.set(pressure, forKey: "pressure") } }
     @Published var smoothing: Double { didSet { store.set(smoothing, forKey: "smoothing") } }
     @Published var clearOnClose: Bool { didSet { store.set(clearOnClose, forKey: "clearOnClose") } }
+    /// Araç çubuğunun ekranın sol alt köşesine göre yeri; nil ise altta ortada durur.
+    var toolbarOffset: CGPoint? {
+        didSet { store.set(toolbarOffset.map { [Double($0.x), Double($0.y)] }, forKey: "toolbarOffset") }
+    }
     /// macOS'un kaydetmeyi reddettiği genel kısayollar.
     @Published var rejected: Set<Action> = []
 
@@ -202,6 +206,7 @@ final class Prefs: ObservableObject {
         pressure = number("pressure", 1, 0...1.3)
         smoothing = number("smoothing", 0.5, 0...1)
         clearOnClose = store.bool(forKey: "clearOnClose")
+        if let p = store.array(forKey: "toolbarOffset") as? [Double], p.count == 2, p.allSatisfy(\.isFinite) { toolbarOffset = CGPoint(x: p[0], y: p[1]) }
     }
 
     // MARK: Kısayollar

@@ -15,6 +15,7 @@ Written in Swift (AppKit + SwiftUI) with no dependencies. It needs no Accessibil
 - Undo and redo for everything, including "clear all"
 - 6 colors and 4 sizes, all editable
 - **Mouse mode**: drawings stay visible while you use the apps underneath
+- Movable toolbar that remembers where you left it
 - Works over full-screen apps, on all Spaces and on multiple displays
 - Every shortcut can be changed in Settings
 - URL commands for Shortcuts, scripts and launchers
@@ -93,6 +94,7 @@ open -g "drawonscreen://toggle"
 - Silgi yalnızca geçtiğin yeri, akıllı silgi dokunduğun çizimin tamamını siler
 - Geri al / yinele, 6 renk, 4 kalınlık
 - Fare modu: çizimler ekranda kalırken alttaki uygulamayı kullanırsın
+- Araç çubuğu her yerinden tutulup taşınır, yerini hatırlar
 - Kısayollar, renkler, boyutlar ve kalem hissi ayarlardan değiştirilir
 - `drawonscreen://toggle` gibi URL'lerle açılıp kapanır
 

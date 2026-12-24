@@ -60,5 +60,41 @@ d.setMode(.draw); pump(); d.model.tool = .line
 key("p", 35); pump(); check(d.model.tool == .line, "eski tuş P artık çalışmıyor")
 key("b", 11); pump(); check(d.model.tool == .pen, "yeni tuş B kalemi seçiyor")
 key("\u{1b}", 53); pump(); check(d.model.items.isEmpty, "\"kapatınca temizle\" çalışıyor")
+
+// Araç çubuğunu sürükleme
+let bar = app.windows.compactMap { $0 as? ToolbarPanel }.first!
+var cursor = NSPoint.zero
+bar.pointer = { cursor }
+func barMouse(_ t: NSEvent.EventType, _ p: NSPoint) {
+    cursor = p
+    app.postEvent(NSEvent.mouseEvent(with: t, location: bar.convertPoint(fromScreen: p), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: bar.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false)
+    pump(0.02)
+}
+func dragBar(fromX x: CGFloat, by dx: CGFloat, _ dy: CGFloat) {
+    let s = NSPoint(x: bar.frame.minX + x, y: bar.frame.midY)
+    barMouse(.leftMouseDown, s)
+    for i in 1...8 { barMouse(.leftMouseDragged, NSPoint(x: s.x + dx * CGFloat(i) / 8, y: s.y + dy * CGFloat(i) / 8)) }
+    barMouse(.leftMouseUp, NSPoint(x: s.x + dx, y: s.y + dy)); pump()
+}
+let lineX: CGFloat = 172   // çizgi düğmesi
+for mode in [Model.Mode.draw, .mouse] {
+    let name = mode == .draw ? "çizim modu" : "fare modu"
+    d.setMode(mode); pump(0.3); d.model.tool = .pen
+    for (x, part) in [(CGFloat(17), "tutamaç"), (lineX, "düğme")] {
+        let from = bar.frame.origin
+        dragBar(fromX: x, by: -60, 90)
+        check(bar.frame.origin == NSPoint(x: from.x - 60, y: from.y + 90), "\(name): çubuk \(part) üzerinden taşınıyor")
+    }
+    check(d.model.tool == .pen && d.model.mode == mode, "\(name): taşırken düğmeye basılmış sayılmıyor")
+    let p = NSPoint(x: bar.frame.minX + lineX, y: bar.frame.midY)
+    barMouse(.leftMouseDown, p); barMouse(.leftMouseUp, p); pump()
+    check(d.model.tool == .line, "\(name): normal tıklama hâlâ çalışıyor")
+}
+let kept = bar.frame.origin
+d.setMode(.off); pump(); d.setMode(.draw); pump()
+check(bar.frame.origin == kept, "kapatıp açınca yerinde kalıyor")
+check(Prefs(store: store).toolbarOffset != nil, "yeri kaydediliyor")
+dragBar(fromX: 17, by: -9000, 9000)
+check(NSScreen.screens.contains { $0.frame.contains(bar.frame) }, "ekranın dışına çıkmıyor")
 store.removePersistentDomain(forName: suite)
 d.setMode(.off); print(bad == 0 ? "HEPSİ GEÇTİ" : "\(bad) HATA"); exit(bad == 0 ? 0 : 1)

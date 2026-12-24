@@ -108,7 +108,8 @@ let barRep = bar.bitmapImageRepForCachingDisplay(in: bar.bounds)!; bar.cacheDisp
 let out = NSImage(size: NSSize(width: 1000, height: 640), flipped: false) { r in
     NSColor(white: 0.45, alpha: 1).setFill(); r.fill()
     render().draw(in: r)
-    barRep.draw(in: NSRect(x: (1000 - bar.frame.width) / 2, y: 30, width: bar.frame.width, height: bar.frame.height)); return true
+    let k = min(1, 960 / bar.frame.width), bw = bar.frame.width * k
+    barRep.draw(in: NSRect(x: (1000 - bw) / 2, y: 30, width: bw, height: bar.frame.height * k)); return true
 }
 try! NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
 store.removePersistentDomain(forName: suite)
