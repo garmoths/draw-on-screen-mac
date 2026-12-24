@@ -19,7 +19,17 @@ Written in Swift (AppKit + SwiftUI) with no dependencies. It needs no Accessibil
 - Every shortcut can be changed in Settings
 - URL commands for Shortcuts, scripts and launchers
 
-## Install
+## Download
+
+For Apple Silicon Macs (M1 or later) with macOS 13 or later:
+
+1. Download the `.zip` from the [latest release](https://github.com/garmoths/draw-on-screen-mac/releases/latest) and unzip it.
+2. Move `DrawOnScreen.app` to your Applications folder and open it.
+3. The app is not notarized by Apple, so macOS blocks it the first time. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+
+If you would rather not bypass that warning, build it yourself as described below.
+
+## Build from source
 
 Requires macOS 13 or later and the Xcode Command Line Tools (`xcode-select --install`).
 
@@ -86,4 +96,4 @@ open -g "drawonscreen://toggle"
 - Kısayollar, renkler, boyutlar ve kalem hissi ayarlardan değiştirilir
 - `drawonscreen://toggle` gibi URL'lerle açılıp kapanır
 
-Kurmak için yukarıdaki [Install](#install) komutlarını çalıştır, sonra **⌃⌥D** ile aç.
+**Kurulum (M serisi Mac, macOS 13+):** [Son sürümden](https://github.com/garmoths/draw-on-screen-mac/releases/latest) `.zip` dosyasını indir, aç, uygulamayı Uygulamalar klasörüne taşı ve çalıştır. Apple onaylı olmadığı için macOS ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünde en alttan **Yine de Aç**'a bas. Bunu bir kez yaparsın. Sonra **⌃⌥D** ile açıp kapatırsın.
