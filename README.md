@@ -89,6 +89,10 @@ open -g "drawonscreen://toggle"
 
 ![Settings](docs/settings.png)
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 ## Türkçe
@@ -105,3 +109,5 @@ open -g "drawonscreen://toggle"
 - `drawonscreen://toggle` gibi URL'lerle açılıp kapanır
 
 **Kurulum (M serisi Mac, macOS 13+):** [Son sürümden](https://github.com/garmoths/draw-on-screen-mac/releases/latest) `.zip` dosyasını indir, aç, uygulamayı Uygulamalar klasörüne taşı ve çalıştır. Apple onaylı olmadığı için macOS ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünde en alttan **Yine de Aç**'a bas. Bunu bir kez yaparsın. Sonra **⌃⌥D** ile açıp kapatırsın.
+
+**Lisans:** [MIT](LICENSE). Kullanabilir, değiştirebilir ve paylaşabilirsin; lisans metnini koruman yeterli.
