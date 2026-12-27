@@ -12,6 +12,8 @@ Written in Swift (AppKit + SwiftUI) with no dependencies. It needs no Accessibil
 
 - Pen with pressure support, highlighter, line, arrow, rectangle, square, ellipse and text
 - **Eraser** that removes only what you rub over, and a **smart eraser** that removes the whole object you touch
+- **Disappearing pen** that fades out after a couple of seconds, for pointing things out
+- **Whiteboard / blackboard** background
 - Undo and redo for everything, including "clear all"
 - 6 colors and 4 sizes, all editable
 - **Mouse mode**: drawings stay visible while you use the apps underneath
@@ -51,6 +53,7 @@ To keep it, move `build/DrawOnScreen.app` to your Applications folder.
 | ⌃⌥F | Mouse mode / drawing mode (anywhere) |
 | ⌃⌥C | Clear all (anywhere) |
 | P, H | Pen, highlighter |
+| G | Disappearing pen |
 | L, A | Line, arrow |
 | R, K, O | Rectangle, square, ellipse |
 | T | Text (Enter to finish, Shift+Enter for a new line) |
@@ -58,6 +61,7 @@ To keep it, move `build/DrawOnScreen.app` to your Applications folder.
 | 1–6 | Colors |
 | − / + | Size |
 | Ctrl+Z or ⌘Z, Ctrl+Y | Undo, redo |
+| B | Whiteboard, blackboard, off |
 | Space | Mouse mode |
 | Delete, Esc | Clear all, close |
 
@@ -75,8 +79,9 @@ open -g "drawonscreen://toggle"
 | `drawonscreen://fare` | Mouse mode / drawing mode |
 | `drawonscreen://temizle` | Clear all |
 | `drawonscreen://geri`, `ileri` | Undo, redo |
+| `drawonscreen://tahta` | Whiteboard, blackboard, off |
 | `drawonscreen://ayarlar` | Settings |
-| `drawonscreen://arac/kalem` | Pick a tool: `kalem` pen, `fosforlu` highlighter, `cizgi` line, `ok` arrow, `dikdortgen` rectangle, `kare` square, `yuvarlak` ellipse, `metin` text, `silgi` eraser, `akilli-silgi` smart eraser |
+| `drawonscreen://arac/kalem` | Pick a tool: `kalem` pen, `fosforlu` highlighter, `kaybolan` disappearing pen, `cizgi` line, `ok` arrow, `dikdortgen` rectangle, `kare` square, `yuvarlak` ellipse, `metin` text, `silgi` eraser, `akilli-silgi` smart eraser |
 | `drawonscreen://renk/1` … `6` | Color |
 | `drawonscreen://kalinlik/1` … `4` | Size |
 
@@ -92,6 +97,7 @@ open -g "drawonscreen://toggle"
 
 - Basınca duyarlı kalem, fosforlu kalem, çizgi, ok, dikdörtgen, kare, yuvarlak ve metin
 - Silgi yalnızca geçtiğin yeri, akıllı silgi dokunduğun çizimin tamamını siler
+- Kaybolan kalem birkaç saniyede silinir, beyaz / siyah tahta tek tuşla açılır
 - Geri al / yinele, 6 renk, 4 kalınlık
 - Fare modu: çizimler ekranda kalırken alttaki uygulamayı kullanırsın
 - Araç çubuğu her yerinden tutulup taşınır, yerini hatırlar

@@ -1,12 +1,13 @@
 import AppKit
 
 enum Tool: String, CaseIterable {
-    case pen, highlighter, line, arrow, rect, square, ellipse, text, eraser, smartEraser
+    case pen, highlighter, laser, line, arrow, rect, square, ellipse, text, eraser, smartEraser
 
     var title: String {
         switch self {
         case .pen: return "Kalem"
         case .highlighter: return "Fosforlu kalem"
+        case .laser: return "Kaybolan kalem"
         case .line: return "Çizgi"
         case .arrow: return "Ok"
         case .rect: return "Dikdörtgen"
@@ -21,6 +22,7 @@ enum Tool: String, CaseIterable {
         switch self {
         case .pen: return "pencil.tip"
         case .highlighter: return "highlighter"
+        case .laser: return "wand.and.rays"
         case .line: return "line.diagonal"
         case .arrow: return "arrow.up.right"
         case .rect: return "rectangle"
@@ -35,13 +37,14 @@ enum Tool: String, CaseIterable {
         switch self {
         case .ellipse, .rect: return " – Shift: eşit kenar"
         case .line, .arrow: return " – Shift: düz açı"
+        case .laser: return " – çizdiğin birkaç saniyede silinir"
         case .eraser: return " – sadece geçtiğin yeri siler"
         case .smartEraser: return " – dokunduğun şeyin tamamını siler"
         default: return ""
         }
     }
     static let names: [String: Tool] = [
-        "kalem": .pen, "fosforlu": .highlighter, "cizgi": .line, "ok": .arrow, "dikdortgen": .rect,
+        "kalem": .pen, "fosforlu": .highlighter, "kaybolan": .laser, "cizgi": .line, "ok": .arrow, "dikdortgen": .rect,
         "kare": .square, "yuvarlak": .ellipse, "metin": .text, "silgi": .eraser, "akilli-silgi": .smartEraser,
     ]
     var isShape: Bool { [.line, .arrow, .rect, .square, .ellipse].contains(self) }
@@ -83,7 +86,7 @@ final class Item {
 
     private var pad: CGFloat {
         switch tool {
-        case .pen: return width * 0.8 + 3
+        case .pen, .laser: return width * 0.8 + 3
         case .arrow: return headLength + 3
         default: return width / 2 + 3
         }
@@ -151,7 +154,7 @@ final class Item {
         ctx.setLineWidth(width)
 
         switch tool {
-        case .pen: drawPen(ctx, dirty)
+        case .pen, .laser: drawPen(ctx, dirty)
         case .highlighter:
             ctx.setStrokeColor(color.withAlphaComponent(0.4).cgColor)
             ctx.addPath(smoothPath); ctx.strokePath()
@@ -212,7 +215,7 @@ final class Item {
         guard !points.isEmpty, bounds.insetBy(dx: -radius, dy: -radius).contains(p) else { return false }
         switch tool {
         case .text: return true
-        case .smartEraser, .eraser: return false
+        case .smartEraser, .eraser, .laser: return false
         case .pen, .highlighter:
             let r = radius + width / 2
             if points.count == 1 { return dist(p, points[0]) <= r }
@@ -233,17 +236,24 @@ final class Item {
 
 final class Model: ObservableObject {
     enum Mode { case off, draw, mouse }
+    /// Çizimin arkasındaki düz zemin.
+    enum Board: CaseIterable {
+        case none, white, black
+        var next: Board { self == .none ? .white : self == .white ? .black : .none }
+    }
 
     @Published var tool: Tool = .pen { didSet { settingsChanged?() } }
     @Published var ink = 0 { didSet { settingsChanged?() } }
     @Published var size = 1 { didSet { settingsChanged?() } }
-    @Published var mode: Mode = .off
+    @Published var mode: Mode = .off { didSet { boardChanged?() } }
+    @Published var board: Board = .none { didSet { boardChanged?() } }
     @Published private(set) var items: [Item] = []
     @Published private(set) var undoStack: [[Item]] = []
     @Published private(set) var redoStack: [[Item]] = []
 
     var settingsChanged: (() -> Void)?
     var itemsChanged: (() -> Void)?
+    var boardChanged: (() -> Void)?
 
     var color: NSColor { Prefs.shared.nsColor(ink) }
 

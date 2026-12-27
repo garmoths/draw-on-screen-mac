@@ -54,6 +54,7 @@ struct ToolbarView: View {
                 .accessibilityLabel("Kalınlık \(i + 1)")
             }
             separator
+            IconButton(symbol: "rectangle.inset.filled", help: help("Beyaz / siyah tahta", .board), selected: model.board != .none) { model.board = model.board.next }
             IconButton(symbol: "arrow.uturn.backward", help: help("Geri al", .undo), enabled: !model.undoStack.isEmpty) { model.undo() }
             IconButton(symbol: "arrow.uturn.forward", help: help("Yinele", .redo), enabled: !model.redoStack.isEmpty) { model.redo() }
             IconButton(symbol: "trash", help: help("Hepsini temizle", .clear, .clearAll), enabled: !model.items.isEmpty) { model.clear() }

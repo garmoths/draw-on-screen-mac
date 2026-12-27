@@ -68,12 +68,12 @@ struct Shortcut: Codable, Equatable {
 /// Kısayol atanabilen her şey.
 enum Action: Hashable {
     case toggle, toggleMouse, clearAll                    // her yerde geçerli
-    case tool(Tool), ink(Int), sizeUp, sizeDown, undo, redo, mouseMode, clear, close   // çizerken geçerli
+    case tool(Tool), ink(Int), sizeUp, sizeDown, undo, redo, board, mouseMode, clear, close   // çizerken geçerli
 
     static let global: [Action] = [.toggle, .toggleMouse, .clearAll]
     static let tools: [Action] = Tool.allCases.map { .tool($0) }
     static let colors: [Action] = (0..<6).map { .ink($0) }
-    static let commands: [Action] = [.undo, .redo, .sizeUp, .sizeDown, .mouseMode, .clear, .close]
+    static let commands: [Action] = [.undo, .redo, .sizeUp, .sizeDown, .board, .mouseMode, .clear, .close]
     static let drawing = tools + colors + commands
     static let all = global + drawing
 
@@ -98,6 +98,7 @@ enum Action: Hashable {
         case .sizeDown: return "İncelt"
         case .undo: return "Geri al"
         case .redo: return "Yinele"
+        case .board: return "Beyaz / siyah tahta"
         case .mouseMode: return "Fare moduna geç"
         case .clear: return "Hepsini temizle"
         case .close: return "Kapat"
@@ -113,6 +114,7 @@ enum Action: Hashable {
             switch t {
             case .pen: return Shortcut("p", kVK_ANSI_P)
             case .highlighter: return Shortcut("h", kVK_ANSI_H)
+            case .laser: return Shortcut("g", kVK_ANSI_G)
             case .line: return Shortcut("l", kVK_ANSI_L)
             case .arrow: return Shortcut("a", kVK_ANSI_A)
             case .rect: return Shortcut("r", kVK_ANSI_R)
@@ -128,6 +130,7 @@ enum Action: Hashable {
         case .sizeDown: return Shortcut("-", kVK_ANSI_Minus)
         case .undo: return Shortcut("z", kVK_ANSI_Z, .control)
         case .redo: return Shortcut("y", kVK_ANSI_Y, .control)
+        case .board: return Shortcut("b", kVK_ANSI_B)
         case .mouseMode: return Shortcut(special: kVK_Space)
         case .clear: return Shortcut(special: kVK_Delete)
         case .close: return Shortcut(special: kVK_Escape)
@@ -218,6 +221,14 @@ final class Prefs: ObservableObject {
         guard let pressed = Shortcut(event: event) else { return nil }
         return Action.drawing.first { shortcut($0).matches(pressed) }
             ?? Action.fallbacks.first { $0.0.matches(pressed) }?.1
+    }
+
+    /// ⌘, ⌃ veya ⌥ içeren çizim kısayolları. Çizim boyunca sistem genelinde kaydedilir ki
+    /// klavye odağı bir anlığına başka uygulamada olsa bile çalışsınlar.
+    var modifiedDrawingShortcuts: [(Shortcut, Action)] {
+        let own = Action.drawing.map { (shortcut($0), $0) }
+        let spare = Action.fallbacks.filter { extra in !Action.all.contains { shortcut($0).matches(extra.0) } }
+        return (own + spare).filter { !$0.0.isEmpty && !$0.0.flags.intersection([.control, .option, .command]).isEmpty }
     }
 
     enum Outcome: Equatable { case ok, needsModifier, taken(from: Action) }

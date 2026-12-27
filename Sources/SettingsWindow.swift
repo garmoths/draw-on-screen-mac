@@ -194,7 +194,8 @@ struct SettingsView: View {
 
     private static let urlList: [(String, String)] = [
         ("Aç / kapat", "toggle"), ("Aç", "ac"), ("Kapat", "kapat"), ("Fare / çizim modu", "fare"),
-        ("Hepsini temizle", "temizle"), ("Geri al", "geri"), ("Yinele", "ileri"), ("Ayarlar", "ayarlar"),
+        ("Hepsini temizle", "temizle"), ("Geri al", "geri"), ("Yinele", "ileri"), ("Beyaz / siyah tahta", "tahta"),
+        ("Ayarlar", "ayarlar"),
     ]
 
     private var urls: some View {

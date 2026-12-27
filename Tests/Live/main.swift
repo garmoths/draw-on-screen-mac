@@ -61,6 +61,26 @@ key("p", 35); pump(); check(d.model.tool == .line, "eski tuş P artık çalışm
 key("b", 11); pump(); check(d.model.tool == .pen, "yeni tuş B kalemi seçiyor")
 key("\u{1b}", 53); pump(); check(d.model.items.isEmpty, "\"kapatınca temizle\" çalışıyor")
 
+// Tahta ve kaybolan kalem
+d.setMode(.draw); pump()
+key("b", 11); pump()
+check(d.model.board == .none && d.model.tool == .pen, "B kaleme atanmışken tahtayı açmıyor")
+Prefs.shared.resetShortcuts()
+key("b", 11); pump(); check(d.model.board == .white && w.backgroundColor == .white, "B beyaz tahta açıyor")
+d.setMode(.mouse); pump(); check(w.backgroundColor.alphaComponent < 0.01, "fare modunda tahta alttaki uygulamayı kapatmıyor")
+d.setMode(.draw); d.setMode(.off); check(d.model.board == .none, "kapatınca tahta sıfırlanıyor")
+
+// ⌘'li çizim kısayolları yalnızca çizerken sistem genelinde
+Prefs.shared.assign(Shortcut("2", 19, .command), to: .ink(1))
+check(d.drawingActions.isEmpty, "kapalıyken ⌘ kısayolları diğer uygulamalara kalıyor")
+d.setMode(.draw); pump()
+check(d.drawingActions.contains(.ink(1)) && d.drawingActions.contains(.undo), "çizerken ⌘2 ve geri al kayıtlı")
+d.model.ink = 0; d.drawingHotKey(d.drawingActions.firstIndex(of: .ink(1))!); check(d.model.ink == 1, "kayıtlı kısayol rengi değiştiriyor")
+w.canvas.beginText(at: NSPoint(x: 200, y: 200), existing: nil); check(d.drawingActions.isEmpty, "metin yazarken ⌘Z metin kutusuna kalıyor")
+w.canvas.commitText(); check(!d.drawingActions.isEmpty, "metin bitince kısayollar geri geliyor")
+d.setMode(.mouse); check(d.drawingActions.isEmpty, "fare modunda ⌘ kısayolları alttaki uygulamaya gidiyor")
+d.setMode(.off)
+
 // Araç çubuğunu sürükleme
 let bar = app.windows.compactMap { $0 as? ToolbarPanel }.first!
 var cursor = NSPoint.zero
@@ -76,7 +96,7 @@ func dragBar(fromX x: CGFloat, by dx: CGFloat, _ dy: CGFloat) {
     for i in 1...8 { barMouse(.leftMouseDragged, NSPoint(x: s.x + dx * CGFloat(i) / 8, y: s.y + dy * CGFloat(i) / 8)) }
     barMouse(.leftMouseUp, NSPoint(x: s.x + dx, y: s.y + dy)); pump()
 }
-let lineX: CGFloat = 172   // çizgi düğmesi
+let lineX: CGFloat = 210   // çizgi düğmesi
 for mode in [Model.Mode.draw, .mouse] {
     let name = mode == .draw ? "çizim modu" : "fare modu"
     d.setMode(mode); pump(0.3); d.model.tool = .pen

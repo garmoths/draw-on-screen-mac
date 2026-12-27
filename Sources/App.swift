@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var toolbar: ToolbarPanel!
     private var statusItem: NSStatusItem!
     private var hotKeys: [EventHotKeyRef] = []
+    private(set) var drawingActions: [Action] = []
     private var settingsWindow: SettingsWindow?
     private var menuItems: [(NSMenuItem, Action)] = []
     private var previousApp: NSRunningApplication?
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.itemsChanged = { [unowned self] in overlays.forEach { $0.canvas.needsDisplay = true } }
         Prefs.shared.changed = { [unowned self] in overlays.forEach { $0.canvas.settingsChanged() }; updateMenuKeys() }
         Prefs.shared.hotKeysChanged = { [unowned self] in registerHotKeys() }
+        model.boardChanged = { [unowned self] in updateBoard() }
         buildOverlays()
         setUpStatusItem()
         installHotKeyHandler()
@@ -34,7 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { previousApp = front }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current { self?.previousApp = app }
+            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current {
+                self?.previousApp = app
+                // Şifre penceresi gibi sistem panellerine karışma; sıradan uygulamalardan klavyeyi geri al.
+                if app.activationPolicy == .regular { self?.reclaimKeyboardSoon() }
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.reclaimKeyboardSoon()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -67,13 +76,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let panel = OverlayPanel(screen: screen, model: model)
             panel.canvas.onEscape = { [unowned self] in setMode(.off) }
             panel.canvas.onMouseMode = { [unowned self] in toggleMouse() }
+            panel.canvas.onEditingChanged = { [unowned self] in registerHotKeys() }
             return panel
         }
+        updateBoard()
+    }
+
+    /// Tahta yalnızca çizerken görünür; fare modunda alttaki uygulamayı kapatmasın.
+    private func updateBoard() {
+        let color: NSColor
+        switch model.mode == .draw ? model.board : .none {
+        case .none: color = OverlayPanel.clearBackground
+        case .white: color = .white
+        case .black: color = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 1)
+        }
+        overlays.forEach { $0.backgroundColor = color }
+    }
+
+    /// Çizim açıkken başka uygulama öne geçerse klavye ona kayar ve kısayollar çalışmaz görünür.
+    /// Yüzey zaten bütün ekranı kapladığı için klavyeyi geri alıyoruz.
+    private func reclaimKeyboardSoon() {
+        for delay in [0.05, 0.35] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.reclaimKeyboard() }
+        }
+    }
+
+    private func reclaimKeyboard() {
+        guard model.mode == .draw, !overlays.contains(where: { $0.isKeyWindow }) else { return }
+        let target = overlays.first { $0.canvas.isEditing } ?? overlays.first { $0.frame.contains(NSEvent.mouseLocation) } ?? overlays.first
+        target?.makeKeyAndOrderFront(nil)
+        toolbar.orderFrontRegardless()
     }
 
     func setMode(_ mode: Model.Mode, keepDrawings: Bool = false) {
         overlays.forEach { $0.canvas.commitText(); $0.canvas.end() }
         model.mode = mode
+        registerHotKeys()
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         switch mode {
         case .draw:
@@ -89,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .off:
             overlays.forEach { $0.orderOut(nil) }
             toolbar.orderOut(nil)
+            model.board = .none
             if Prefs.shared.clearOnClose, !keepDrawings { model.clear() }
             returnFocus()
             NSCursor.arrow.set()
@@ -130,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "geri": model.undo()
         case "ileri": model.redo()
         case "ayarlar": showSettings()
+        case "tahta": setMode(.draw); model.board = model.board.next
         case "arac":
             if let tool = Tool.names[argument] { model.tool = tool; setMode(.draw) }
         case "renk":
@@ -152,7 +192,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch id.id {
             case 1: app.toggle()
             case 2: app.toggleMouse()
-            default: app.clear()
+            case 3: app.clear()
+            default: app.drawingHotKey(Int(id.id) - 100)
             }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
@@ -176,7 +217,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                              GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref { hotKeys.append(ref) } else { rejected.insert(action) }
         }
-        Prefs.shared.rejected = rejected
+        if Prefs.shared.rejected != rejected { Prefs.shared.rejected = rejected }
+
+        // Metin yazılırken ⌘Z, ⌘C gibi tuşlar metin kutusuna kalsın.
+        drawingActions = []
+        guard model.mode == .draw, !overlays.contains(where: { $0.canvas.isEditing }) else { return }
+        for (shortcut, action) in Prefs.shared.modifiedDrawingShortcuts {
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(UInt32(shortcut.code), shortcut.carbonModifiers,
+                                             EventHotKeyID(signature: 0x454B4C4D, id: UInt32(100 + drawingActions.count)),
+                                             GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref { hotKeys.append(ref); drawingActions.append(action) }
+        }
+    }
+
+    func drawingHotKey(_ index: Int) {
+        guard model.mode == .draw, drawingActions.indices.contains(index) else { return }
+        let action = drawingActions[index]
+        (overlays.first { $0.isKeyWindow } ?? overlays.first)?.canvas.perform(action)
+        reclaimKeyboard()
     }
 
     // MARK: Ayarlar

@@ -6,6 +6,8 @@ final class CanvasView: NSView {
     let display: CGDirectDisplayID
     var onEscape: (() -> Void)?
     var onMouseMode: (() -> Void)?
+    var onEditingChanged: (() -> Void)?
+    var isEditing: Bool { editor != nil }
 
     static var penEraserActive = false   // kalemin arka silgi ucu yaklaştı mı
 
@@ -15,6 +17,8 @@ final class CanvasView: NSView {
     private var pressure: CGFloat = 0.5
     private var activeTool: Tool?
     private var smartPending: [Item]?    // akıllı silgi sürüklenirken kalan nesneler
+    private var fading: [(item: Item, end: Date)] = []   // kaybolan kalemin çizgileri
+    private var fadeTimer: Timer?
     private var editor: TextEditor?
     private var editing: Item?           // yeniden düzenlenen metin
 
@@ -39,7 +43,29 @@ final class CanvasView: NSView {
         for item in smartPending ?? model.items where item.display == display && item !== editing {
             item.draw(ctx, dirty: dirtyRect)
         }
+        for (item, end) in fading where item.bounds.intersects(dirtyRect) {
+            ctx.saveGState()
+            ctx.setAlpha(min(1, max(0, end.timeIntervalSinceNow / 0.5)))
+            ctx.beginTransparencyLayer(in: item.bounds.intersection(dirtyRect), auxiliaryInfo: nil)
+            item.draw(ctx, dirty: dirtyRect)
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
         live?.draw(ctx, dirty: dirtyRect)
+    }
+
+    /// Çizgi 1,5 saniye durur, yarım saniyede solar. Geri alma geçmişine girmez.
+    private func fade(_ item: Item) {
+        fading.append((item, Date().addingTimeInterval(2)))
+        guard fadeTimer == nil else { return }
+        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            for (item, end) in fading where end.timeIntervalSinceNow < 0.55 { setNeedsDisplay(item.bounds) }
+            fading.removeAll { $0.end.timeIntervalSinceNow <= 0 }
+            if fading.isEmpty { timer.invalidate(); fadeTimer = nil }
+        }
+        fadeTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     // MARK: Fare ve kalem
@@ -95,7 +121,7 @@ final class CanvasView: NSView {
     }
 
     private func penWidth(_ item: Item, _ tablet: CGFloat?) -> CGFloat {
-        guard item.tool == .pen, let tablet else { return item.width }
+        guard item.tool == .pen || item.tool == .laser, let tablet else { return item.width }
         pressure += (tablet - pressure) * 0.4
         return item.width * max(0.1, 1 + Prefs.shared.pressure * (1.1 * pressure - 0.7))
     }
@@ -132,7 +158,7 @@ final class CanvasView: NSView {
         } else if dist(lastRaw, item.points[item.points.count - 1]) > 0.6 {
             item.add(lastRaw, width: item.widths[item.widths.count - 1])
         }
-        model.add(item)
+        if item.tool == .laser { fade(item) } else { model.add(item) }
     }
 
     private func constrained(_ p: CGPoint, tool: Tool, shift: Bool) -> CGPoint {
@@ -175,6 +201,7 @@ final class CanvasView: NSView {
         addSubview(view)
         window?.makeFirstResponder(view)
         needsDisplay = true
+        onEditingChanged?()
     }
 
     func commitText() {
@@ -199,6 +226,7 @@ final class CanvasView: NSView {
             model.replaceItems(items)
         }
         needsDisplay = true
+        onEditingChanged?()
     }
 
     /// Renk, boyut ya da araç değişince çağrılır.
@@ -222,6 +250,11 @@ final class CanvasView: NSView {
 
     private func perform(_ e: NSEvent) -> Bool {
         guard let action = Prefs.shared.action(for: e) else { return false }
+        return perform(action, isRepeat: e.isARepeat)
+    }
+
+    @discardableResult
+    func perform(_ action: Action, isRepeat: Bool = false) -> Bool {
         switch action {
         case .undo: model.undo()
         case .redo: model.redo()
@@ -229,7 +262,8 @@ final class CanvasView: NSView {
         case .sizeDown: model.size = max(model.size - 1, 0)
         case .tool(let tool): model.tool = tool
         case .ink(let i): model.ink = i
-        case _ where e.isARepeat: break
+        case _ where isRepeat: break
+        case .board: model.board = model.board.next
         case .close: onEscape?()
         case .mouseMode: onMouseMode?()
         case .clear: model.clear()
@@ -261,7 +295,7 @@ final class CanvasView: NSView {
         case .line, .arrow, .rect, .square, .ellipse: return .crosshair
         case .eraser: return ring(model.width(for: .eraser), fill: NSColor.white.withAlphaComponent(0.15))
         case .smartEraser: return ring(16, fill: NSColor.systemPink.withAlphaComponent(0.5))
-        case .pen: return ring(max(7, model.width(for: .pen)), fill: model.color)
+        case .pen, .laser: return ring(max(7, model.width(for: .pen)), fill: model.color)
         case .highlighter: return ring(model.width(for: .highlighter), fill: model.color.withAlphaComponent(0.4))
         }
     }
@@ -356,6 +390,8 @@ final class TextEditor: NSTextView {
 }
 
 final class OverlayPanel: NSPanel {
+    /// Görünmez ama tamamen boş değil: tıklamalar alttaki pencereye kaçmasın.
+    static let clearBackground = NSColor.black.withAlphaComponent(0.005)
     let canvas: CanvasView
 
     init(screen: NSScreen, model: Model) {
@@ -366,7 +402,7 @@ final class OverlayPanel: NSPanel {
         level = .screenSaver
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
-        backgroundColor = NSColor.black.withAlphaComponent(0.005)
+        backgroundColor = OverlayPanel.clearBackground
         hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false

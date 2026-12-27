@@ -69,6 +69,14 @@ check(m.items.count == before - 3, "akıllı silgi 3 şekli tek hareketle siliyo
 _ = c.performKeyEquivalent(with: key("z", .command)); check(m.items.count == before, "tek ⌘Z üçünü de geri getiriyor")
 m.clear(); m.undo(); check(m.items.count == before, "temizleme geri alınıyor")
 
+// Kaybolan kalem
+let steps = m.undoStack.count
+drag(.laser, [P(600,300), P(700,300), P(800,300)])
+check(alpha(P(700,300)) > 0.9 && m.undoStack.count == steps, "kaybolan kalem görünüyor, geçmişe girmiyor")
+RunLoop.main.run(until: Date().addingTimeInterval(1.75)); let half = alpha(P(700,300))
+RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+check(half > 0.05 && half < 0.95 && alpha(P(700,300)) == 0, "solup kayboluyor")
+
 // Tuşlar
 c.keyDown(with: key("3")); c.keyDown(with: key("o")); c.keyDown(with: key("+"))
 check(m.ink == 2 && m.tool == .ellipse && m.size == 2, "harf / rakam / + kısayolları")
